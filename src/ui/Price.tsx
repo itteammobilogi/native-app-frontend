@@ -18,7 +18,7 @@ export function Price({ product, size = 'sm' }: Props) {
   const lg = size === 'lg';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
-      <Text variant={lg ? 'title' : 'heading'} style={lg ? { fontSize: 26 } : { fontSize: 15 }}>
+      <Text variant={lg ? 'title' : 'heading'} style={{ fontSize: lg ? 26 : 15, fontWeight: '900' }}>
         {formatINR(p.price)}
       </Text>
       {p.strike != null && (

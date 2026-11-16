@@ -1,15 +1,17 @@
-import { Text as RNText, type TextProps } from 'react-native';
+import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
 
+import { font } from './fonts';
 import { usePalette } from './theme';
 
+// Weights follow the type spec in ./fonts (400 / 500 / 700 / 900).
 const variants = {
-  display: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
-  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
+  display: { fontSize: 30, fontWeight: '900', letterSpacing: -0.6 },
+  title: { fontSize: 22, fontWeight: '900', letterSpacing: -0.3 },
   heading: { fontSize: 17, fontWeight: '700' },
   body: { fontSize: 15, fontWeight: '400' },
-  label: { fontSize: 14, fontWeight: '600' },
-  caption: { fontSize: 12, fontWeight: '500' },
-  tiny: { fontSize: 11, fontWeight: '600' },
+  label: { fontSize: 14, fontWeight: '700' },
+  caption: { fontSize: 12, fontWeight: '400' },
+  tiny: { fontSize: 11, fontWeight: '700' },
 } as const;
 
 type Props = TextProps & {
@@ -28,5 +30,7 @@ export function Text({ variant = 'body', tone = 'default', style, ...rest }: Pro
     success: t.success,
     onPrimary: t.onPrimary,
   }[tone];
-  return <RNText {...rest} style={[variants[variant], { color }, style]} />;
+  // The final weight (variant or an override in `style`) picks the Roboto face.
+  const weight = StyleSheet.flatten(style)?.fontWeight ?? variants[variant].fontWeight;
+  return <RNText {...rest} style={[variants[variant], { color }, style, font(weight)]} />;
 }

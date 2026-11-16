@@ -11,6 +11,7 @@ import { usePaged } from '@/core/hooks/useAsync';
 import { tap } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
 import { Glass } from '@/ui/Glass';
+import { font } from '@/ui/fonts';
 import { tabBarSpace } from '@/ui/GlassTabBar';
 import { ProductGrid } from '@/ui/ProductGrid';
 import { Screen } from '@/ui/Screen';
@@ -237,7 +238,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingRight: 16, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   inputWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1.5 },
-  input: { flex: 1, fontSize: 16, height: '100%' },
+  input: { flex: 1, fontSize: 16, height: '100%', ...font(400) },
   suggestBox: { flexShrink: 1 },
   seeAll: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 4 },
   suggest: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10 },

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { font } from './fonts';
 import { Text } from './Text';
 import { radius, usePalette } from './theme';
 
@@ -77,7 +78,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
   },
-  input: { flex: 1, fontSize: 16, height: '100%' },
+  input: { flex: 1, fontSize: 16, height: '100%', ...font(400) },
   multiField: { height: undefined, minHeight: 110, alignItems: 'flex-start', paddingVertical: 12 },
   multiInput: { height: undefined, minHeight: 86, textAlignVertical: 'top', paddingTop: 0 },
 });

@@ -74,7 +74,7 @@ export function ProductCard({ product, width }: { product: ProductSummary; width
       </View>
 
       <View style={styles.body}>
-        <Text variant="caption" numberOfLines={2} style={{ fontSize: 12.5, lineHeight: 16, minHeight: 32 }}>
+        <Text variant="caption" numberOfLines={2} style={{ fontSize: 12.5, lineHeight: 16, minHeight: 32, fontWeight: '500' }}>
           {product.name}
         </Text>
         {price.hasDiscount ? (
