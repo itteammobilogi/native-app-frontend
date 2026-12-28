@@ -1,4 +1,4 @@
-import { create } from 'axios';
+import { create, isAxiosError } from 'axios';
 
 import { ADMIN_API_URL, WEBSITE_URL } from '@/core/config';
 import { isProductUnavailable } from '@/core/pricing';
@@ -19,6 +19,7 @@ export type ProductSummary = {
   brand_name?: string | null;
   category_name?: string | null;
   domain_slug?: string | null;
+  category_slug?: string | null; // the subcategory (ProductDetail.subcategory)
   is_assured?: 0 | 1;
 };
 
@@ -39,6 +40,8 @@ export type Variant = {
   info_attributes?: { name: string; value: string }[];
   returnable?: boolean | number | null;
   cancellable?: boolean | number | null;
+  return_window?: string | null; // ISO 8601 duration, e.g. "P3D"
+  net_quantity?: string | null;
 };
 
 export type ProductDetail = {
@@ -64,6 +67,13 @@ export type ProductDetail = {
   max_value?: number | null;
   bpp_status?: number;
   provider_is_disabled?: number;
+  return_window?: string | null;
+  // "Name,email,phone" from the seller's ONDC catalogue.
+  contact_details_consumer_care?: string | null;
+  tags?: { code: string; list?: { code: string; value: string }[] }[] | null;
+  // Editorial copy written for the website's product page; highlights are
+  // short one-line selling points.
+  content?: { highlights?: string[] | null } | null;
   manufacturer?: {
     name?: string;
     address?: string;
@@ -96,6 +106,22 @@ export async function getBanners(): Promise<Banner[]> {
   return (data?.data ?? [])
     .map((b: any) => ({ id: b.id, title: b.title, link_url: b.link_url, image: https(b.mobile_image || b.desktop_image) }))
     .filter((b: Banner) => !!b.image);
+}
+
+// Photo cards near the bottom of the home page, managed in the admin's
+// "App Guide Banners" page. Empty when none are live, or when the admin API
+// doesn't have the endpoint yet; the home page then shows the newest blog post.
+export type GuideBanner = { id: number; label: string; title: string; link_url: string; image: string };
+
+export async function getGuideBanners(): Promise<GuideBanner[]> {
+  try {
+    const { data } = await admin.get('/app-guide-banners/active');
+    return (data?.data ?? [])
+      .map((b: any) => ({ id: b.id, label: b.label || 'GUIDE', title: b.title, link_url: b.link_url, image: https(b.image) }))
+      .filter((b: GuideBanner) => !!b.image && !!b.title);
+  } catch {
+    return [];
+  }
 }
 
 export async function getQuickFilters(): Promise<QuickFilter[]> {
@@ -142,13 +168,15 @@ export type Sort = 'created_desc' | 'price_asc' | 'price_desc';
 
 export type ListParams = {
   domain?: string;
-  subcategory?: string;
+  category?: string; // subcategory slug, as the website's recommendation strips send it
+  subcategory?: string; // subcategory slug, as the website's shop page sends it
+  status?: 'all';
   sort?: Sort;
   page?: number;
   limit?: number;
   min?: number;
   max?: number;
-  in_stock?: 1;
+  in_stock?: 0 | 1;
   available_only?: 1;
   is_featured?: 1;
   is_exclusive_deals?: 1;
@@ -157,9 +185,38 @@ export type ListParams = {
 
 export type Page<T> = { items: T[]; page: number; hasMore: boolean; total: number };
 
-export async function listProducts(params: ListParams): Promise<Page<ProductSummary>> {
-  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
-  const { data } = await api.get('/api/products/list-products', { params: { limit: 24, ...clean } });
+// The backend caches listings in Redis under JSON.stringify(req.query), so a
+// query only hits that cache when its parameters, values AND order match one
+// already asked. Website traffic keeps its own queries warm (~1 s); any other
+// spelling of the same query misses and takes 10-13 s. So these are built
+// exactly like the website's listProducts / listShopSubcategoryProducts
+// (utils/ApiUrlHelper.js): same key order, same defaults (page 1, limit 24,
+// created_desc), and the same domain normalisation. Keep the order below in
+// step with it.
+function listQuery(p: ListParams) {
+  const domain = String(p.domain ?? '').trim().toLowerCase();
+  const ordered: Record<string, unknown> = {
+    domain: domain === 'grocery-foods' ? 'grocery' : domain,
+    page: p.page ?? 1,
+    limit: p.limit ?? 24,
+    sort: p.sort ?? 'created_desc',
+    min: p.min,
+    max: p.max,
+    category: p.category,
+    subcategory: p.subcategory,
+    status: p.status,
+    in_stock: p.in_stock,
+    available_only: p.available_only,
+    name: p.name,
+    is_exclusive_deals: p.is_exclusive_deals,
+    is_featured: p.is_featured,
+  };
+  return Object.fromEntries(Object.entries(ordered).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+}
+
+async function listFrom(path: string, p: ListParams): Promise<Page<ProductSummary>> {
+  const params = listQuery(p);
+  const { data } = await api.get(path, { params });
   const page = Number(data?.page ?? params.page ?? 1);
   const totalPages = Number(data?.totalPages ?? 1);
   return {
@@ -170,11 +227,43 @@ export async function listProducts(params: ListParams): Promise<Page<ProductSumm
   };
 }
 
-// Same fallback as the website's Deals of the Day strip.
+// Rails, related products, deals and "See all" lists.
+export const listProducts = (p: ListParams) => listFrom('/api/products/list-products', p);
+
+// A category or subcategory's listing: the endpoint the website's shop pages
+// use (components/shop/SubCategory.js), so it shares their warm cache. It
+// also lists buyable products first and re-checks the Assured badge and stock
+// live on every cache hit, which list-products does not.
+const listWebsiteShopProducts = (p: ListParams) => listFrom('/api/products/list-products-shop-subcategory', p);
+
+// The app's own copy of that listing (/api/app/shop-products,
+// appShopController): same products and order, with seller queries in
+// parallel, its own Redis cache and a slimmer response. Until a server has it
+// (404), or when it fails with a 5xx, the website's endpoint is used instead;
+// a 404 switches to it for the rest of the session.
+let appShopEndpoint = true;
+export async function listShopProducts(p: ListParams): Promise<Page<ProductSummary>> {
+  if (appShopEndpoint) {
+    try {
+      return await listFrom('/api/app/shop-products', p);
+    } catch (e) {
+      const status = isAxiosError(e) ? e.response?.status : undefined;
+      if (status === 404) appShopEndpoint = false;
+      else if (!(status && status >= 500)) throw e;
+    }
+  }
+  return listWebsiteShopProducts(p);
+}
+
+// Same fallback as the website's Deals of the Day strip, with both requests
+// sent at once like its server render (pages/index.js), so the fallback
+// doesn't wait for the first answer.
 export async function getDeals() {
-  const deals = await listProducts({ is_exclusive_deals: 1, available_only: 1, limit: 12 });
-  if (deals.items.length) return deals.items;
-  return (await listProducts({ is_featured: 1, available_only: 1, limit: 12 })).items;
+  const [deals, featured] = await Promise.all([
+    listProducts({ is_exclusive_deals: 1, available_only: 1, limit: 12 }),
+    listProducts({ is_featured: 1, available_only: 1, limit: 12 }),
+  ]);
+  return deals.items.length ? deals.items : featured.items;
 }
 
 export const getTrending = () => listProducts({ is_featured: 1, limit: 12 }).then((p) => p.items);

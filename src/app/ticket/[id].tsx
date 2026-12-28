@@ -27,6 +27,7 @@ import {
 } from '@/core/api/tickets';
 import { formatRelativeTime } from '@/core/format';
 import { tap } from '@/ui/Button';
+import { font } from '@/ui/fonts';
 import { Glass } from '@/ui/Glass';
 import { EmptyState, ErrorState, Header, Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -213,6 +214,6 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '82%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
   attachment: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingLeft: 14, paddingRight: 6, paddingVertical: 6 },
-  input: { flex: 1, fontSize: 15, maxHeight: 120, paddingVertical: 8 },
+  input: { flex: 1, fontSize: 15, maxHeight: 120, paddingVertical: 8, ...font(400) },
   send: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });

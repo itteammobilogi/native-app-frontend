@@ -17,6 +17,23 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+// TEMP-TIMING: remove after the journey test.
+api.interceptors.request.use((config) => {
+  (config as any).__t = Date.now();
+  return config;
+});
+api.interceptors.response.use(
+  (res) => {
+    console.log(`[API] ${res.status} ${Date.now() - (res.config as any).__t}ms ${res.config.method?.toUpperCase()} ${res.config.url}`);
+    return res;
+  },
+  (err) => {
+    const c = err?.config ?? {};
+    console.log(`[API] ERR ${err?.response?.status ?? err?.code} ${Date.now() - (c.__t ?? Date.now())}ms ${c.method?.toUpperCase()} ${c.url}`);
+    return Promise.reject(err);
+  },
+);
+
 // authMiddleware answers a missing/expired token with a bare 401 {error} (no
 // `code`), so any 401 on a request that carried a token means "logged out".
 type UnauthorizedHandler = () => void;
@@ -25,11 +42,16 @@ export const setUnauthorizedHandler = (fn: UnauthorizedHandler | null) => {
   onUnauthorized = fn;
 };
 
+// Only a 401 for the token we hold *now* ends the session. A request that left
+// with an older token (e.g. a stale one from before an OTP login) can come back
+// after the new login and must not wipe it.
 api.interceptors.response.use(
   (res) => res,
-  (error: AxiosError) => {
-    if (error.response?.status === 401 && error.config?.headers?.Authorization) {
-      onUnauthorized?.();
+  async (error: AxiosError) => {
+    const sent = String(error.config?.headers?.Authorization ?? '');
+    if (error.response?.status === 401 && sent) {
+      const current = await getToken();
+      if (current && sent === `Bearer ${current}`) onUnauthorized?.();
     }
     return Promise.reject(error);
   },

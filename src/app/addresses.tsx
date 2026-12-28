@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 
 import { deleteAddress, listAddresses, setDefaultAddress, type Address } from '@/core/api/address';
@@ -22,12 +22,15 @@ export default function AddressesScreen() {
   const { user } = useAuth();
   const list = useAsync(() => (user ? listAddresses(user.id) : Promise.resolve([] as Address[])), [user?.id]);
 
-  // Come back from the form → show the new/edited address.
+  // Come back from the form → show the new/edited address. The first focus is
+  // covered by the initial load.
+  const focused = useRef(false);
+  const { refresh: refreshList } = list;
   useFocusEffect(
     useCallback(() => {
-      if (!list.loading) list.refresh();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []),
+      if (focused.current) refreshList();
+      focused.current = true;
+    }, [refreshList]),
   );
 
   const makeDefault = async (a: Address) => {

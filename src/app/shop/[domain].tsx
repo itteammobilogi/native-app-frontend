@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { DOMAIN_META, getSubcategories, listProducts, type Sort } from '@/core/api/catalog';
-import { SERVER_SORTS, type Filters } from '@/core/filters';
+import { DOMAIN_META } from '@/core/api/catalog';
+import { PRICE_PRESETS, SERVER_SORTS, type Filters } from '@/core/filters';
 import { useAsync, usePaged } from '@/core/hooks/useAsync';
+import { loadShopPage, loadSubcategories, peekShopPage, prefetchShopVariants } from '@/core/shopListing';
 import { IconButton } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
 import { FilterBar, FilterSheet } from '@/ui/FilterSheet';
@@ -16,22 +17,46 @@ export default function ShopScreen() {
   const [filters, setFilters] = useState<Filters>({ sort: 'created_desc', category: initialSub });
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const subs = useAsync(() => getSubcategories(domain), [domain]);
+  const subs = useAsync(() => loadSubcategories(domain), [domain]);
   const categories = (subs.data ?? []).map((s) => ({ value: s.slug, label: s.category_name }));
 
+  // Cached in the app (core/shopListing): a page the categories screen
+  // prefetched, or one seen earlier, shows at once while it's refetched.
   const list = usePaged(
-    (page) =>
-      listProducts({
-        domain,
-        subcategory: filters.category,
-        sort: filters.sort as Sort,
-        min: filters.min,
-        max: filters.max,
-        in_stock: filters.inStock ? 1 : undefined,
-        page,
-      }),
+    (page, fresh) => loadShopPage(domain, filters, page, fresh),
     [domain, filters],
+    () => peekShopPage(domain, filters),
   );
+
+  // Once this list is in, fetch the same list in the other sort orders, so
+  // switching sort shows it at once.
+  const listReady = !list.loading && !list.error;
+  useEffect(() => {
+    if (!listReady) return;
+    prefetchShopVariants(
+      domain,
+      SERVER_SORTS.filter((s) => s.value !== filters.sort).map((s) => ({ ...filters, sort: s.value })),
+    );
+  }, [listReady, domain, filters]);
+
+  // A page the server hasn't cached takes 4-7 s, so the next page is asked
+  // for as soon as this one is in; scrolling to the end then appends it from
+  // the app's cache (loadShopPage reuses the same in-flight request).
+  const nextPage = list.hasMore ? list.page + 1 : 0;
+  useEffect(() => {
+    if (listReady && nextPage) loadShopPage(domain, filters, nextPage).catch(() => {});
+  }, [listReady, nextPage, domain, filters]);
+
+  // Price presets are only fetched when the filter drawer opens: five heavy
+  // queries per category is too many to send for every visit, and the
+  // drawer is open a few seconds before "Apply".
+  const openFilters = () => {
+    setFilterOpen(true);
+    prefetchShopVariants(
+      domain,
+      PRICE_PRESETS.map((p) => ({ ...filters, min: p.min, max: p.max })),
+    );
+  };
 
   const title = DOMAIN_META[domain]?.name ?? domain?.replace(/-/g, ' ');
   const setCategory = (category?: string) => setFilters((f) => ({ ...f, category }));
@@ -61,7 +86,7 @@ export default function ShopScreen() {
               <FilterBar
                 value={filters}
                 onChange={setFilters}
-                onOpen={() => setFilterOpen(true)}
+                onOpen={openFilters}
                 sorts={SERVER_SORTS}
                 categories={categories}
                 count={list.loading ? null : `${list.items.length}${list.hasMore ? '+' : ''} items`}

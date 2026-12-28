@@ -4,15 +4,19 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/core/auth/AuthContext';
 import { CartProvider } from '@/core/cart/CartContext';
+import { AddressPincodeSync } from '@/core/location/AddressPincodeSync';
 import { LocationProvider } from '@/core/location/LocationContext';
 import { PushSync } from '@/core/PushSync';
 import { SavedProvider } from '@/core/saved/SavedContext';
+import { loadThemeMode } from '@/core/themePref';
 import { IntroGate } from '@/ui/introGate';
 import { IntroSplash } from '@/ui/IntroSplash';
 import { usePalette } from '@/ui/theme';
 import { ToastProvider } from '@/ui/Toast';
 
 SplashScreen.preventAutoHideAsync();
+// The saved light/dark choice, applied while the splash is still up.
+loadThemeMode();
 
 export default function RootLayout() {
   const t = usePalette();
@@ -32,6 +36,7 @@ export default function RootLayout() {
             <CartProvider>
               <SavedProvider>
                 <PushSync canPrompt={introDone} />
+                <AddressPincodeSync />
                 <IntroGate.Provider value={revealed || introDone}>
                   <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
                     <Stack.Screen name="(tabs)" />

@@ -24,7 +24,7 @@ export function BillSummary({ cart, discount = 0, total }: { cart: Cart; discoun
     ['Delivery charges', b.delivery == null ? null : Number(b.delivery)],
     ['Packing & other charges', Number(b.misc || 0) || null],
     ['Taxes', Number(b.tax || 0) || null],
-    ['Seller discount', sellerDiscount ? -sellerDiscount : null],
+    ['Discount', sellerDiscount ? -sellerDiscount : null],
     ['Coupon discount', couponDiscount ? -couponDiscount : null],
   ];
 
@@ -58,9 +58,6 @@ export function BillSummary({ cart, discount = 0, total }: { cart: Cart; discoun
           </Text>
         </View>
       )}
-      <Text variant="tiny" tone="faint">
-        Prices, delivery and taxes are as quoted by the sellers on ONDC.
-      </Text>
     </Glass>
   );
 }

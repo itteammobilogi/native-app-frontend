@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,8 +26,8 @@ import { useToast } from '@/ui/Toast';
 type Step = 'idle' | 'billing' | 'seller' | 'payment';
 const STEP_TEXT: Record<Step, string> = {
   idle: '',
-  billing: 'Saving delivery details…',
-  seller: 'Waiting for the seller to confirm your order…',
+  billing: 'Confirming delivery to your address…',
+  seller: 'Confirming your order…',
   payment: 'Preparing secure payment…',
 };
 
@@ -52,9 +52,14 @@ export default function CheckoutScreen() {
 
   const addresses = useAsync(() => (user ? listAddresses(user.id) : Promise.resolve([] as Address[])), [user?.id]);
 
+  // Back from the address form → refetch so a new address shows at once.
+  // The first focus is covered by the initial load.
+  const focused = useRef(false);
+  const { refresh: refreshAddresses } = addresses;
   useFocusEffect(
     useCallback(() => {
-      if (!addresses.loading) addresses.refresh();
+      if (focused.current) refreshAddresses();
+      focused.current = true;
       refresh().catch(() => {});
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
@@ -97,8 +102,8 @@ export default function CheckoutScreen() {
         await refresh();
         toast(
           init.timedOut
-            ? "The seller didn't respond in time. Please try again."
-            : 'A seller could not accept part of your order. Please review your cart.',
+            ? "We couldn't confirm your order in time. Please try again."
+            : 'Part of your order is no longer available. Please review your cart.',
           'error',
         );
         setStep('idle');

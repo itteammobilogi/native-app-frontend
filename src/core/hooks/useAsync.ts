@@ -18,6 +18,7 @@ const keyOf = (deps: unknown[]) => JSON.stringify(deps);
 type AsyncState<T> = { key: string | null; data?: T; error: string | null };
 
 // Minimal fetch-state hook: initial load, pull-to-refresh and error text.
+// Every mount and deps change asks the server again, like the website.
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const key = keyOf(deps);
   const [state, setState] = useState<AsyncState<T>>({ key: null, error: null });
@@ -44,16 +45,18 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
     fetchFor(key);
   }, [key, fetchFor]);
 
-  const reload = () => {
+  // Stable and always aimed at the latest deps, so callers can safely use
+  // them from focus listeners and other long-lived callbacks.
+  const keyRef = useLatest(key);
+  const reload = useCallback(() => {
     setState((s) => ({ ...s, key: null }));
-    fetchFor(key);
-  };
-  const refresh = () => {
+    fetchFor(keyRef.current);
+  }, [fetchFor, keyRef]);
+  const refresh = useCallback(() => {
     setRefreshing(true);
-    fetchFor(key);
-  };
-  const setData = (update: (prev: T | undefined) => T | undefined) =>
-    setState((s) => ({ ...s, data: update(s.data) }));
+    fetchFor(keyRef.current);
+  }, [fetchFor, keyRef]);
+  const setData = (update: (prev: T | undefined) => T | undefined) => setState((s) => ({ ...s, data: update(s.data) }));
 
   return {
     data: state.data,
@@ -68,8 +71,17 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 
 type PagedState<T> = { key: string | null; items: T[]; page: number; hasMore: boolean; error: string | null };
 
-// Infinite list on top of a page loader.
-export function usePaged<T>(load: (page: number) => Promise<{ items: T[]; hasMore: boolean }>, deps: unknown[]) {
+type FirstPage<T> = { items: T[]; hasMore: boolean };
+
+// Infinite list on top of a page loader. `fresh` is true when the user asked
+// for new data (pull-to-refresh, retry), so a caching loader can skip its
+// cache. `peek` may return an already loaded first page for the current deps,
+// which is shown at once instead of the loading state while it's refetched.
+export function usePaged<T>(
+  load: (page: number, fresh: boolean) => Promise<FirstPage<T>>,
+  deps: unknown[],
+  peek?: () => FirstPage<T> | undefined,
+) {
   const key = keyOf(deps);
   const [state, setState] = useState<PagedState<T>>({ key: null, items: [], page: 1, hasMore: true, error: null });
   const [loadingMore, setLoadingMore] = useState(false);
@@ -78,13 +90,15 @@ export function usePaged<T>(load: (page: number) => Promise<{ items: T[]; hasMor
   const seq = useRef(0);
 
   const fetchFirst = useCallback(
-    async (k: string) => {
+    async (k: string, fresh = false) => {
       const id = ++seq.current;
       try {
-        const res = await loadRef.current(1);
-        if (id === seq.current) setState({ key: k, items: res.items, page: 1, hasMore: res.hasMore, error: null });
+        const res = await loadRef.current(1, fresh);
+        if (id !== seq.current) return;
+        setState({ key: k, items: res.items, page: 1, hasMore: res.hasMore, error: null });
       } catch (e) {
-        if (id === seq.current) setState({ key: k, items: [], page: 1, hasMore: false, error: errorMessage(e) });
+        if (id !== seq.current) return;
+        setState({ key: k, items: [], page: 1, hasMore: false, error: errorMessage(e) });
       } finally {
         if (id === seq.current) setRefreshing(false);
       }
@@ -96,14 +110,16 @@ export function usePaged<T>(load: (page: number) => Promise<{ items: T[]; hasMor
     fetchFirst(key);
   }, [key, fetchFirst]);
 
-  const loading = state.key !== key;
+  const stale = state.key !== key;
+  const peeked = stale ? peek?.() : undefined;
+  const loading = stale && !peeked;
 
   const loadMore = async () => {
-    if (!state.hasMore || loading || loadingMore) return;
+    if (!state.hasMore || stale || loadingMore) return;
     const id = seq.current;
     setLoadingMore(true);
     try {
-      const res = await loadRef.current(state.page + 1);
+      const res = await loadRef.current(state.page + 1, false);
       if (id !== seq.current) return;
       setState((s) => {
         // Listings round-robin sellers, so a later page can repeat an item.
@@ -119,20 +135,22 @@ export function usePaged<T>(load: (page: number) => Promise<{ items: T[]; hasMor
   };
 
   return {
-    items: loading ? [] : state.items,
-    hasMore: state.hasMore,
+    items: peeked ? peeked.items : loading ? [] : state.items,
+    hasMore: peeked ? peeked.hasMore : state.hasMore,
+    // Last page loaded for the current deps (1 while a peeked page is shown).
+    page: stale ? 1 : state.page,
     loading,
     loadingMore,
     refreshing,
-    error: loading ? null : state.error,
+    error: stale ? null : state.error,
     loadMore,
     refresh: () => {
       setRefreshing(true);
-      fetchFirst(key);
+      fetchFirst(key, true);
     },
     reload: () => {
       setState((s) => ({ ...s, key: null }));
-      fetchFirst(key);
+      fetchFirst(key, true);
     },
   };
 }

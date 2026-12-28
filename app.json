@@ -2,13 +2,13 @@
   "expo": {
     "name": "ZillyBuy",
     "slug": "zillybuy-app",
-    "version": "4.0.1",
+    "version": "4.1.4",
     "orientation": "portrait",
     "icon": "./assets/brand/icon.png",
     "scheme": "zillybuy",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/brand/AppIcon.icon",
+      "icon": "./assets/brand/ios-icon.png",
       "bundleIdentifier": "com.zillybuy.app",
       "supportsTablet": false,
       "infoPlist": {
@@ -19,8 +19,16 @@
           "tez",
           "gpay",
           "credpay",
+          "bhim",
+          "upi",
+          "phonepe",
+          "paytmmp",
+          "tez",
+          "gpay",
+          "credpay",
           "bhim"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -31,13 +39,20 @@
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
         "monochromeImage": "./assets/brand/adaptive-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withOptionalScreenFeatures",
       "expo-router",
       [
         "expo-splash-screen",
@@ -51,7 +66,17 @@
           }
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Roboto-Regular.ttf",
+            "./assets/fonts/Roboto-Medium.ttf",
+            "./assets/fonts/Roboto-Bold.ttf",
+            "./assets/fonts/Roboto-Black.ttf"
+          ]
+        }
+      ],
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
@@ -93,10 +118,13 @@
     },
     "extra": {
       "router": {},
+      "expo-navigation-bar": {
+        "enforceContrast": false
+      },
       "eas": {
-        "projectId": "64f69188-63f5-4bd6-8783-9a91e9eb5d29"
+        "projectId": "296c1874-16eb-4fc2-bc74-2cda107067fa"
       }
     },
-    "owner": "shaikh_akbar"
+    "owner": "zillybuy"
   }
 }

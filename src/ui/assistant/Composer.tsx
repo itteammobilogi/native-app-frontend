@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import type { PickedPhoto } from '@/core/assistant/useAssistant';
 import { voiceSupported, type useVoiceInput } from '@/core/assistant/useVoice';
 import { tap } from '../Button';
+import { font } from '../fonts';
 import { Glass } from '../Glass';
 import { Sheet } from '../Sheet';
 import { Text } from '../Text';
@@ -226,7 +227,7 @@ function LevelBars({ level }: { level: number }) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingLeft: 4, paddingRight: 6, paddingVertical: 6 },
   side: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
-  input: { flex: 1, fontSize: 15, maxHeight: 110, paddingTop: 10, paddingBottom: 10 },
+  input: { flex: 1, fontSize: 15, maxHeight: 110, paddingTop: 10, paddingBottom: 10, ...font(400) },
   listening: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 40 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, marginBottom: 8 },

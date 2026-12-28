@@ -41,7 +41,7 @@ export function OrderSummary({ cart, onRemove }: { cart: Cart; onRemove?: (line:
         <Text variant="heading">Order summary</Text>
         <Text variant="caption" tone="muted">
           {count} item{count === 1 ? '' : 's'}
-          {multi ? ` · ${packages.length} sellers` : ''}
+          {multi ? ` · ${packages.length} parcels` : ''}
         </Text>
       </View>
 
@@ -162,7 +162,7 @@ function PackageCharges({ pkg }: { pkg: CartPackage }) {
     ['Delivery', pkg.delivery],
     ['Taxes', pkg.tax],
     ['Other charges', pkg.misc],
-    ['Seller discount', -pkg.discount],
+    ['Discount', -pkg.discount],
   ];
   return (
     <View style={[styles.charges, { backgroundColor: t.hairline }]}>
