@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
 import { useCart } from '@/core/cart/CartContext';
+import { AiLauncher } from './assistant/AiLauncher';
 import { tap } from './Button';
 import { Text } from './Text';
 import { TAB_BAR_HEIGHT, usePalette } from './theme';
@@ -47,6 +48,8 @@ export function GlassTabBar({ state, descriptors, navigation, insets }: BottomTa
   // The cart has its own checkout bar at the bottom, so no tab bar there.
   if (state.routes[state.index]?.name === 'cart') return null;
   return (
+    <>
+    <AiLauncher bottom={insets.bottom + TAB_BAR_HEIGHT + 16} />
     <TabBar
       tabs={state.routes.map((route) => ({ key: route.key, name: route.name, label: (descriptors[route.key].options.title ?? route.name) as string }))}
       index={state.index}
@@ -57,6 +60,7 @@ export function GlassTabBar({ state, descriptors, navigation, insets }: BottomTa
         if (i !== state.index && !e.defaultPrevented) navigation.navigate(route.name, route.params);
       }}
     />
+    </>
   );
 }
 

@@ -204,7 +204,7 @@ export default function ComboScreen() {
         <View style={styles.row}>
           <Ionicons name="shield-checkmark-outline" size={16} color={t.textMuted} />
           <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-            Each product ships from its own seller and is billed at its listed price.
+            Each product ships separately and is billed at its listed price.
           </Text>
         </View>
       </ScrollView>

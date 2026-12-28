@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -8,32 +8,42 @@ import {
   isEmail,
   isValidMobile,
   loginWithPassword,
+  register,
   resetPassword,
-  sendCheckoutOtp,
-  verifyCheckoutOtp,
+  sendLoginOtp,
   verifyForgotOtp,
+  verifyLoginOtp,
+  verifyRegisterOtp,
   type LoginResponse,
 } from '@/core/api/auth';
 import { errorMessage } from '@/core/api/client';
 import { useAuth } from '@/core/auth/AuthContext';
-import { Button, IconButton } from '@/ui/Button';
+import { Button, IconButton, tap } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
 import { Glass } from '@/ui/Glass';
 import { Input } from '@/ui/Input';
 import { LogoLockup } from '@/ui/Logo';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { radius } from '@/ui/theme';
+import { radius, usePalette } from '@/ui/theme';
 import { useToast } from '@/ui/Toast';
 
-type Mode = 'otp' | 'password' | 'forgot';
+type Mode = 'signup' | 'otp' | 'password' | 'forgot';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { completeLogin } = useAuth();
-  const { next } = useLocalSearchParams<{ next?: string }>();
-  const [mode, setMode] = useState<Mode>('otp');
+  const { next, mode: initialMode } = useLocalSearchParams<{ next?: string; mode?: string }>();
+  const [mode, setMode] = useState<Mode>(initialMode === 'signup' ? 'signup' : 'otp');
+  // Set when the OTP tab finds the number unregistered: sign-up opens with it filled in.
+  const [signupMobile, setSignupMobile] = useState('');
+
+  const toSignup = (mobile: string) => {
+    setSignupMobile(mobile);
+    setMode('signup');
+    toast('This number is not registered yet. Create your account to continue.', 'info');
+  };
 
   const finish = async (res: LoginResponse) => {
     await completeLogin(res);
@@ -41,6 +51,11 @@ export default function LoginScreen() {
     if (res.account_status === 'deactivated') {
       toast('This account is scheduled for deletion. Restore it to continue.', 'info');
       return router.replace('/delete-account');
+    }
+    // Older OTP sign-ups saved only the mobile number: ask for the name now.
+    if (!res.user?.name?.trim()) {
+      toast('Add your name to finish setting up your account.', 'info');
+      return router.replace('/profile-edit');
     }
     toast(res.isNewUser ? 'Welcome to ZillyBuy!' : `Welcome back${res.user?.name ? `, ${res.user.name.split(' ')[0]}` : ''}!`, 'success');
     if (next) router.replace(next as Href);
@@ -61,16 +76,22 @@ export default function LoginScreen() {
           <View style={{ alignItems: 'center', marginTop: 12, marginBottom: 28, gap: 12 }}>
             <LogoLockup height={40} style={{ marginBottom: 8 }} />
             <Text variant="display">
-              {mode === 'forgot' ? 'Reset password' : 'Login or sign up'}
+              {mode === 'forgot' ? 'Reset password' : mode === 'signup' ? 'Create account' : 'Login'}
             </Text>
             <Text tone="muted" style={{ textAlign: 'center' }}>
               {mode === 'forgot'
                 ? "We'll send an OTP to your registered mobile."
-                : 'Shop from thousands of sellers on ONDC.'}
+                : mode === 'signup'
+                  ? 'Sign up once, then login with your mobile and password.'
+                  : 'Shop from thousands of sellers on ONDC.'}
             </Text>
           </View>
 
           {mode !== 'forgot' && (
+            <Segmented value={mode === 'signup' ? 'signup' : 'login'} onChange={(v) => setMode(v === 'signup' ? 'signup' : 'otp')} />
+          )}
+
+          {(mode === 'otp' || mode === 'password') && (
             <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
               <Chip label="Mobile OTP" active={mode === 'otp'} onPress={() => setMode('otp')} />
               <Chip label="Password" active={mode === 'password'} onPress={() => setMode('password')} />
@@ -78,10 +99,26 @@ export default function LoginScreen() {
           )}
 
           <Glass radius={radius.xl} style={{ padding: 20, gap: 16 }}>
-            {mode === 'otp' && <OtpForm onDone={finish} />}
+            {mode === 'signup' && (
+              <SignupForm key={signupMobile} initialMobile={signupMobile} onDone={finish} onLogin={() => setMode('otp')} />
+            )}
+            {mode === 'otp' && <OtpForm onDone={finish} onNotRegistered={toSignup} />}
             {mode === 'password' && <PasswordForm onDone={finish} onForgot={() => setMode('forgot')} />}
             {mode === 'forgot' && <ForgotForm onDone={() => setMode('password')} />}
           </Glass>
+
+          {mode !== 'forgot' && (
+            <Text tone="muted" style={{ textAlign: 'center', marginTop: 16 }}>
+              {mode === 'signup' ? 'Already have an account? ' : 'New to ZillyBuy? '}
+              <Text
+                tone="primary"
+                style={{ fontWeight: '700' }}
+                onPress={() => setMode(mode === 'signup' ? 'otp' : 'signup')}
+                suppressHighlighting>
+                {mode === 'signup' ? 'Login' : 'Create an account'}
+              </Text>
+            </Text>
+          )}
 
           {mode === 'forgot' && (
             <Button title="Back to login" variant="ghost" onPress={() => setMode('password')} style={{ marginTop: 8 }} />
@@ -97,6 +134,55 @@ export default function LoginScreen() {
   );
 }
 
+// Create account (left) | Login (right).
+function Segmented({ value, onChange }: { value: 'signup' | 'login'; onChange: (v: 'signup' | 'login') => void }) {
+  const t = usePalette();
+  const items = [
+    { key: 'signup', label: 'Create account' },
+    { key: 'login', label: 'Login' },
+  ] as const;
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: 'row',
+        padding: 4,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: t.glassBorder,
+        backgroundColor: t.glassFill,
+        marginBottom: 16,
+      }}>
+      {items.map((it) => {
+        const active = value === it.key;
+        return (
+          <Pressable
+            key={it.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => {
+              if (active) return;
+              tap();
+              onChange(it.key);
+            }}
+            style={{
+              flex: 1,
+              height: 40,
+              borderRadius: radius.pill,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: active ? t.primary : 'transparent',
+            }}>
+            <Text variant="label" style={{ fontWeight: '700', color: active ? '#FFFFFF' : t.text }}>
+              {it.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function useCountdown() {
   const [left, setLeft] = useState(0);
   useEffect(() => {
@@ -107,8 +193,15 @@ function useCountdown() {
   return [left, setLeft] as const;
 }
 
-// One-step login-or-signup by OTP (checkout-otp creates the account if needed).
-function OtpForm({ onDone }: { onDone: (r: LoginResponse) => Promise<void> }) {
+// OTP login for registered numbers only. An unknown number gets no SMS and is
+// sent to Create account instead, so no mobile-only accounts get created.
+function OtpForm({
+  onDone,
+  onNotRegistered,
+}: {
+  onDone: (r: LoginResponse) => Promise<void>;
+  onNotRegistered: (mobile: string) => void;
+}) {
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
@@ -130,14 +223,19 @@ function OtpForm({ onDone }: { onDone: (r: LoginResponse) => Promise<void> }) {
     // itself stays valid for 10 minutes.
     setLeft(60);
     try {
-      await sendCheckoutOtp(mobile);
+      await sendLoginOtp(mobile);
     } catch (e: any) {
+      const msg = errorMessage(e);
       // 429: an OTP is already on its way, so keep the box open.
       if (e?.response?.status !== 429) {
         setSent(false);
         setLeft(0);
       }
-      setError(errorMessage(e));
+      if (e?.response?.status === 400 && /not found/i.test(msg)) {
+        setError('');
+        return onNotRegistered(mobile);
+      }
+      setError(msg);
     } finally {
       setSending(false);
     }
@@ -148,7 +246,7 @@ function OtpForm({ onDone }: { onDone: (r: LoginResponse) => Promise<void> }) {
     setBusy(true);
     setError('');
     try {
-      await onDone(await verifyCheckoutOtp({ mobile, otp }));
+      await onDone(await verifyLoginOtp(mobile, otp));
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -203,6 +301,198 @@ function OtpForm({ onDone }: { onDone: (r: LoginResponse) => Promise<void> }) {
       ) : (
         <Button title="Get OTP" onPress={send} loading={busy} />
       )}
+    </>
+  );
+}
+
+type SignupFields = { name: string; email: string; mobile: string; password: string; confirm: string };
+
+// Same flow as the website's /auth/SignUp: register → OTP on the mobile →
+// verify → sign in with the new password (the verify call returns no token).
+function SignupForm({
+  initialMobile = '',
+  onDone,
+  onLogin,
+}: {
+  initialMobile?: string;
+  onDone: (r: LoginResponse) => Promise<void>;
+  onLogin: () => void;
+}) {
+  const toast = useToast();
+  const [form, setForm] = useState<SignupFields>({ name: '', email: '', mobile: initialMobile, password: '', confirm: '' });
+  const [errors, setErrors] = useState<Partial<Record<keyof SignupFields, string>>>({});
+  const [userId, setUserId] = useState<number | null>(null);
+  const [otp, setOtp] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [exists, setExists] = useState(false);
+  const [left, setLeft] = useCountdown();
+
+  const set = (k: keyof SignupFields) => (v: string) => {
+    setForm((f) => ({ ...f, [k]: k === 'mobile' ? v.replace(/\D/g, '') : v }));
+    setErrors((e) => ({ ...e, [k]: undefined }));
+    setError('');
+    setExists(false);
+  };
+
+  // Same rules as the website's sign-up form.
+  const validate = () => {
+    const e: Partial<Record<keyof SignupFields, string>> = {};
+    if (form.name.trim().length < 2) e.name = 'Enter your full name';
+    if (!isEmail(form.email)) e.email = 'Enter a valid email';
+    if (!isValidMobile(form.mobile)) e.mobile = 'Enter a valid 10-digit mobile number';
+    if (form.password.length < 6) e.password = 'Use at least 6 characters';
+    if (form.confirm !== form.password) e.confirm = 'Passwords do not match';
+    setErrors(e);
+    return !Object.keys(e).length;
+  };
+
+  // Also used for resend: the server sends a fresh OTP for an unverified account.
+  const sendOtp = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await register({ name: form.name.trim(), email: form.email.trim(), mobile: form.mobile, password: form.password });
+      setUserId(r.data.user_id);
+      setLeft(60);
+      toast('OTP sent to your mobile', 'success');
+    } catch (e) {
+      const msg = errorMessage(e);
+      setExists(/already exists/i.test(msg));
+      setError(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = () => {
+    if (validate()) sendOtp();
+  };
+
+  const verify = async () => {
+    if (!userId) return;
+    if (!/^\d{6}$/.test(otp)) return setError('Enter the 6-digit OTP');
+    setBusy(true);
+    setError('');
+    try {
+      await verifyRegisterOtp(userId, otp);
+    } catch (e) {
+      setError(errorMessage(e));
+      return setBusy(false);
+    }
+    try {
+      const res = await loginWithPassword(form.mobile, form.password);
+      await onDone({ ...res, isNewUser: true });
+    } catch {
+      // Verified, but an earlier unfinished sign-up may hold another password.
+      toast('Account verified. Please login to continue.', 'success');
+      setBusy(false);
+      onLogin();
+    }
+  };
+
+  if (userId) {
+    return (
+      <>
+        <Text tone="muted">
+          Enter the 6-digit OTP sent to +91 {form.mobile}.{' '}
+          <Text
+            tone="primary"
+            style={{ fontWeight: '700' }}
+            onPress={() => {
+              setUserId(null);
+              setOtp('');
+              setError('');
+            }}
+            suppressHighlighting>
+            Change
+          </Text>
+        </Text>
+        <Input
+          label="OTP"
+          icon="keypad-outline"
+          keyboardType="number-pad"
+          maxLength={6}
+          value={otp}
+          onChangeText={(v) => setOtp(v.replace(/\D/g, ''))}
+          placeholder="6-digit code"
+          autoComplete="sms-otp"
+          textContentType="oneTimeCode"
+          autoFocus
+          error={error}
+          onSubmitEditing={verify}
+        />
+        <Button title="Verify & create account" onPress={verify} loading={busy} />
+        <Button
+          title={left > 0 ? `Resend OTP in ${left}s` : 'Resend OTP'}
+          variant="ghost"
+          size="md"
+          disabled={left > 0 || busy}
+          onPress={sendOtp}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Input label="Full name" icon="person-outline" value={form.name} onChangeText={set('name')} error={errors.name} autoComplete="name" />
+      <Input
+        label="Email"
+        icon="mail-outline"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        value={form.email}
+        onChangeText={set('email')}
+        error={errors.email}
+        autoComplete="email"
+      />
+      <Input
+        label="Mobile number"
+        prefix="+91"
+        icon="call-outline"
+        keyboardType="phone-pad"
+        maxLength={10}
+        value={form.mobile}
+        onChangeText={set('mobile')}
+        placeholder="10-digit number"
+        error={errors.mobile}
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+      />
+      <Input
+        label="Password"
+        icon="lock-closed-outline"
+        secure
+        value={form.password}
+        onChangeText={set('password')}
+        placeholder="At least 6 characters"
+        error={errors.password}
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
+      <Input
+        label="Confirm password"
+        icon="lock-closed-outline"
+        secure
+        value={form.confirm}
+        onChangeText={set('confirm')}
+        error={errors.confirm}
+        autoComplete="new-password"
+        textContentType="newPassword"
+        onSubmitEditing={submit}
+      />
+      {!!error && (
+        <Text tone="danger" variant="caption">
+          {error}
+          {exists && (
+            <Text tone="primary" variant="caption" style={{ fontWeight: '700' }} onPress={onLogin} suppressHighlighting>
+              {'  '}Login instead
+            </Text>
+          )}
+        </Text>
+      )}
+      <Button title="Create account" onPress={submit} loading={busy} />
     </>
   );
 }

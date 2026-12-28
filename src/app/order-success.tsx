@@ -42,7 +42,7 @@ export default function OrderSuccessScreen() {
             Order placed!
           </Text>
           <Text tone="muted" style={{ textAlign: 'center' }}>
-            Thank you for shopping with ZillyBuy. We’ll keep you posted as the seller ships your order.
+            Thank you for shopping with ZillyBuy. We’ll keep you posted as your order ships.
           </Text>
           <Glass radius={radius.lg} style={styles.card}>
             {!!order_id && (

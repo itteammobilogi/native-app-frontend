@@ -45,14 +45,17 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
     fetchFor(key);
   }, [key, fetchFor]);
 
-  const reload = () => {
+  // Stable and always aimed at the latest deps, so callers can safely use
+  // them from focus listeners and other long-lived callbacks.
+  const keyRef = useLatest(key);
+  const reload = useCallback(() => {
     setState((s) => ({ ...s, key: null }));
-    fetchFor(key);
-  };
-  const refresh = () => {
+    fetchFor(keyRef.current);
+  }, [fetchFor, keyRef]);
+  const refresh = useCallback(() => {
     setRefreshing(true);
-    fetchFor(key);
-  };
+    fetchFor(keyRef.current);
+  }, [fetchFor, keyRef]);
   const setData = (update: (prev: T | undefined) => T | undefined) => setState((s) => ({ ...s, data: update(s.data) }));
 
   return {

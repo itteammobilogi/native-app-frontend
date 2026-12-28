@@ -195,7 +195,7 @@ function ItemCard({ item }: { item: OrderItem }) {
           <ActivityIndicator color={t.primary} />
         ) : history.length === 0 ? (
           <Text variant="caption" tone="muted">
-            No updates from the seller yet.
+            No updates yet.
           </Text>
         ) : (
           <View style={{ gap: 0 }}>

@@ -39,6 +39,8 @@ export const loginWithPassword = (identifier: string, password: string) => {
   return api.post<LoginResponse>('/api/users/login', body).then((r) => r.data);
 };
 
+// Existing accounts only: an unknown number gets 400 "User not found" and no
+// SMS, which is how the login screen tells "registered" from "new".
 export const sendLoginOtp = (mobile: string) =>
   api.post<Ok>('/api/users/login-otp/send', { mobile: normalizeMobile(mobile) }).then((r) => r.data);
 

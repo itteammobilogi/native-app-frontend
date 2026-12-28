@@ -37,7 +37,7 @@ import { useToast } from '@/ui/Toast';
 // "Blue · M": colour swatches arrive as hex, shown by name (see colourNames).
 const variantLabel = (v: Variant, names: Map<string, string>) => attributeLabel(v.variant_attributes, names) || v.name;
 
-const TABS = ['Overview', 'Details', 'Seller', 'Reviews'] as const;
+const TABS = ['Overview', 'Details', 'Reviews'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ProductScreen() {
@@ -421,12 +421,11 @@ export default function ProductScreen() {
                     icon={unavailable ? 'close' : 'checkmark'}
                     filled
                     tone={unavailable ? t.danger : t.primary}
-                    title={unavailable ? 'Out of stock with the seller' : 'In stock with the seller'}
-                    note="Sold through the ONDC network"
+                    title={unavailable ? 'Out of stock' : 'In stock'}
                     line
                   />
-                  <Step icon="cube-outline" tone={t.primary} title="Packed and shipped by the seller" note={maker ? `Made by ${maker}` : undefined} line />
-                  <Step icon="time-outline" tone={t.primary} title="Delivery date and charge at checkout" note="Set by the seller for your pincode" />
+                  <Step icon="cube-outline" tone={t.primary} title="Packed and shipped to your door" note={maker ? `Made by ${maker}` : undefined} line />
+                  <Step icon="time-outline" tone={t.primary} title="Delivery date and charge at checkout" note="Based on your delivery pincode" />
                 </View>
               </View>
             )}
@@ -461,7 +460,6 @@ export default function ProductScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trust}>
               {(
                 [
-                  ['storefront-outline', 'ONDC network seller', t.success],
                   ['lock-closed-outline', 'Secure payment', t.primary],
                   ...(Number(p.is_assured) === 1 ? [['shield-checkmark-outline', 'ZillyBuy Assured', t.primary]] : []),
                 ] as [keyof typeof Ionicons.glyphMap, string, string][]
@@ -482,9 +480,6 @@ export default function ProductScreen() {
           <View onLayout={mark('Details')} style={[styles.band, { backgroundColor: t.dark ? '#0F1424' : '#F6F8FB' }]}>
             <View style={styles.between}>
               <Text variant="heading">Details</Text>
-              <Text variant="tiny" tone="faint" style={{ fontWeight: '500' }}>
-                From the seller&apos;s listing
-              </Text>
             </View>
             {!!description && (
               <>
@@ -515,7 +510,7 @@ export default function ProductScreen() {
                 ))}
               </View>
             )}
-            {!!p.manufacturer?.name && (
+            {(!!p.manufacturer?.name || !!care) && (
               <Pressable onPress={() => (tap(), setShowMaker((v) => !v))} style={[styles.spec, { backgroundColor: t.glassFill, gap: 6 }]}>
                 <View style={styles.inline}>
                   <Ionicons name="business-outline" size={16} color={t.primary} />
@@ -526,8 +521,8 @@ export default function ProductScreen() {
                 </View>
                 {showMaker && (
                   <View style={{ gap: 3 }}>
-                    <Text variant="caption">{p.manufacturer.name}</Text>
-                    {!!p.manufacturer.address && p.manufacturer.address !== p.manufacturer.name && (
+                    {!!p.manufacturer?.name && <Text variant="caption">{p.manufacturer.name}</Text>}
+                    {!!p.manufacturer?.address && p.manufacturer.address !== p.manufacturer.name && (
                       <Text variant="tiny" tone="muted" style={{ fontWeight: '500' }}>
                         {p.manufacturer.address}
                       </Text>
@@ -541,67 +536,15 @@ export default function ProductScreen() {
                 )}
               </Pressable>
             )}
-          </View>
-        )}
-
-        {/* ── Seller ───────────────────────────────── */}
-        {p && (
-          <View onLayout={mark('Seller')} style={[styles.pad, { paddingTop: 20 }]}>
-            <Text variant="heading">Seller</Text>
-            <View style={[styles.card, { borderColor: t.glassBorder, backgroundColor: t.glassFill, padding: 14, gap: 12 }]}>
-              <View style={[styles.inline, { gap: 12, alignItems: 'flex-start' }]}>
-                <View style={[styles.sellerAvatar, { backgroundColor: t.dark ? t.tileFill : '#EEF4FF' }]}>
-                  <Text variant="heading" tone="primary">
-                    {(p.brand_name || maker || 'S').trim()[0]?.toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="label" numberOfLines={1}>
-                    {p.brand_name || maker || 'ONDC seller'}
-                  </Text>
-                  <Text variant="tiny" tone="muted" style={{ fontWeight: '500' }}>
-                    Sells on the ONDC network
-                  </Text>
-                </View>
-                {p.bpp_status !== 0 && p.provider_is_disabled !== 1 && (
-                  <View style={[styles.verified, { backgroundColor: t.dark ? '#0F2E22' : '#E3F8EC' }]}>
-                    <Ionicons name="checkmark-circle-outline" size={12} color={t.success} />
-                    <Text variant="tiny" style={{ color: t.success }}>
-                      Active
-                    </Text>
-                  </View>
-                )}
-              </View>
-              {(!!care || !!maker) && (
-                <View style={[styles.inline, { gap: 16, flexWrap: 'wrap' }]}>
-                  {!!care && (
-                    <View style={[styles.inline, { flexShrink: 1 }]}>
-                      <Ionicons name="call-outline" size={13} color={t.textFaint} />
-                      <Text variant="tiny" tone="muted" style={{ fontWeight: '500' }}>
-                        Customer care {care}
-                      </Text>
-                    </View>
-                  )}
-                  {!!maker && (
-                    <View style={[styles.inline, { flexShrink: 1 }]}>
-                      <Ionicons name="business-outline" size={13} color={t.textFaint} />
-                      <Text variant="tiny" tone="muted" numberOfLines={1} style={{ fontWeight: '500', flexShrink: 1 }}>
-                        Made by {maker}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
-              {!!p.brand_slug && (
-                <Pressable
-                  onPress={() => (tap(), router.push({ pathname: '/brand/[slug]', params: { slug: p.brand_slug! } }))}
-                  style={[styles.outlineBtn, { borderColor: t.primary }]}>
-                  <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
-                    See everything from {p.brand_name ?? 'this brand'}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
+            {!!p.brand_slug && (
+              <Pressable
+                onPress={() => (tap(), router.push({ pathname: '/brand/[slug]', params: { slug: p.brand_slug! } }))}
+                style={[styles.outlineBtn, { borderColor: t.primary }]}>
+                <Text variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+                  See everything from {p.brand_name ?? 'this brand'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -889,8 +832,6 @@ const styles = StyleSheet.create({
   trustChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   band: { paddingHorizontal: 16, paddingVertical: 20, gap: 12 },
   spec: { width: '48.6%', padding: 12, borderRadius: 14, gap: 2 },
-  sellerAvatar: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   outlineBtn: { borderWidth: 1.5, borderRadius: 12, alignItems: 'center', paddingVertical: 11 },
   bar: {
     position: 'absolute',

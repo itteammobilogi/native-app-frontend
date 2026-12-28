@@ -42,11 +42,16 @@ export const setUnauthorizedHandler = (fn: UnauthorizedHandler | null) => {
   onUnauthorized = fn;
 };
 
+// Only a 401 for the token we hold *now* ends the session. A request that left
+// with an older token (e.g. a stale one from before an OTP login) can come back
+// after the new login and must not wipe it.
 api.interceptors.response.use(
   (res) => res,
-  (error: AxiosError) => {
-    if (error.response?.status === 401 && error.config?.headers?.Authorization) {
-      onUnauthorized?.();
+  async (error: AxiosError) => {
+    const sent = String(error.config?.headers?.Authorization ?? '');
+    if (error.response?.status === 401 && sent) {
+      const current = await getToken();
+      if (current && sent === `Bearer ${current}`) onUnauthorized?.();
     }
     return Promise.reject(error);
   },

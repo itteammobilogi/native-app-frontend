@@ -78,7 +78,6 @@ export default function CartScreen() {
 
   const parcels = parcelsOf(cart);
   const shipping = parcels.filter((p) => !p.blocked);
-  const sellers = new Set(cart.products.map((l) => l.t_id)).size;
   const items = itemCountOf(cart);
   const canCheckout = shipping.length > 0 && cart.transactionIds.length > 0 && !confirming;
   const total = Number(cart.grandTotal || 0);
@@ -121,7 +120,6 @@ export default function CartScreen() {
         {!empty && (
           <View style={styles.stats}>
             <Stat value={items} label={items === 1 ? 'item' : 'items'} />
-            <Stat value={sellers} label={sellers === 1 ? 'seller' : 'sellers'} />
             <Stat value={shipping.length} label={shipping.length === 1 ? 'parcel ships' : 'parcels ship'} />
           </View>
         )}
@@ -173,7 +171,7 @@ export default function CartScreen() {
               <View style={[styles.notice, { backgroundColor: t.tileFill }]}>
                 <ActivityIndicator size="small" color={t.primary} />
                 <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-                  Confirming latest prices with sellers…
+                  Confirming latest prices…
                 </Text>
               </View>
             )}
@@ -282,7 +280,6 @@ function ParcelCard({ parcel, index, onChange }: { parcel: Parcel; index: number
   const meta = [
     `${units} item${units === 1 ? '' : 's'}`,
     pkg.delivery > 0 ? `${formatINR(pkg.delivery)} delivery` : pkg.delivery === 0 && pkg.lines.length ? 'free delivery' : null,
-    `from Seller ${parcel.seller}`,
   ].filter(Boolean);
 
   return (
@@ -293,10 +290,10 @@ function ParcelCard({ parcel, index, onChange }: { parcel: Parcel; index: number
         </View>
         <View style={{ flex: 1 }}>
           <Text variant="caption" style={{ fontWeight: '800', color: blocked ? t.danger : t.text }}>
-            Parcel {index} · {blocked ? "can't ship right now" : date ? `arrives ${date}` : 'ships from the seller'}
+            Parcel {index} · {blocked ? "can't ship right now" : date ? `arrives ${date}` : 'ready to ship'}
           </Text>
           <Text variant="tiny" tone={blocked ? 'danger' : 'muted'} style={{ fontWeight: '500' }}>
-            {blocked ? `Seller ${parcel.seller} can't supply ${units === 1 ? 'this item' : 'these items'} today. You won't be charged.` : meta.join(' · ')}
+            {blocked ? `${units === 1 ? 'This item is' : 'These items are'} not available today. You won't be charged.` : meta.join(' · ')}
           </Text>
         </View>
       </View>
@@ -398,7 +395,7 @@ function Bill({ cart, parcels, items }: { cart: Cart; parcels: Parcel[]; items: 
   const shipping = parcels.filter((p) => !p.blocked);
   const discount = Math.abs(Number(b.discount || 0));
   const rows: [string, string, string?][] = [[`Items (${items})`, formatINR(Number(b.item_total ?? 0))]];
-  if (discount) rows.push(['Seller discount', `− ${formatINR(discount)}`, t.success]);
+  if (discount) rows.push(['Discount', `− ${formatINR(discount)}`, t.success]);
   parcels.forEach((p, i) => {
     if (p.blocked) rows.push([`Parcel ${i + 1}`, 'not charged', t.textFaint]);
     else rows.push([`Delivery, Parcel ${i + 1}`, p.pkg.delivery > 0 ? formatINR(p.pkg.delivery) : 'Free', p.pkg.delivery > 0 ? undefined : t.success]);
@@ -435,7 +432,7 @@ function Bill({ cart, parcels, items }: { cart: Cart; parcels: Parcel[]; items: 
       <View style={[styles.billNote, { backgroundColor: t.glassFill }]}>
         <Ionicons name="information-circle-outline" size={14} color={t.textFaint} />
         <Text variant="tiny" tone="muted" style={{ flex: 1, fontWeight: '500' }}>
-          Each seller sets its own price, delivery and taxes. Prices are re-checked at checkout.
+          Prices, delivery and taxes are re-checked at checkout.
         </Text>
       </View>
     </View>
